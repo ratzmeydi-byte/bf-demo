@@ -90,6 +90,7 @@
       box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
     }
     .stage {
+      position: relative;
       background: #ffffff;
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -98,6 +99,59 @@
       justify-content: center;
       align-items: center;
     }
+    /* 放大镜：按住 F 时浮在手指上方，像 iOS 选字放大镜 */
+    #magnifier {
+      position: absolute;
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #ffffff;
+      outline: 2px solid rgba(220, 38, 38, 0.55);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.35), 0 2px 8px rgba(15, 23, 42, 0.25);
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 30;
+      opacity: 0;
+      visibility: hidden;
+      transform: translate(-50%, -100%) scale(0.92);
+      transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+    }
+    #magnifier.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, -100%) scale(1);
+    }
+    #magnifier.show.below {
+      transform: translate(-50%, 0) scale(1);
+    }
+    #magnifier svg {
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      display: block;
+    }
+    #magnifier .mag-center-dot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 10px;
+      height: 10px;
+      margin: -5px 0 0 -5px;
+      border-radius: 50%;
+      background: rgba(220, 38, 38, 0.9);
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.5);
+      pointer-events: none;
+    }
+    #magnifier .mag-cross-h,
+    #magnifier .mag-cross-v {
+      position: absolute;
+      background: rgba(220, 38, 38, 0.22);
+      pointer-events: none;
+    }
+    #magnifier .mag-cross-h { left: 0; right: 0; top: 50%; height: 1px; margin-top: -0.5px; }
+    #magnifier .mag-cross-v { top: 0; bottom: 0; left: 50%; width: 1px; margin-left: -0.5px; }
     svg {
       width: 100%;
       max-width: 660px;
@@ -188,6 +242,18 @@
     #curtainHandle {
       cursor: grab;
       touch-action: none;
+      transition: fill 0.15s ease;
+    }
+    #curtainHalo {
+      animation: haloPulse 1.6s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes haloPulse {
+      0%, 100% { opacity: 0.25; }
+      50% { opacity: 0.6; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #curtainHalo { animation: none; opacity: 0.4; }
     }
     #curtainHandle:active {
       cursor: grabbing;
@@ -254,6 +320,7 @@
           </marker>
         </defs>
 
+        <g id="geoContent">
         <!-- Original gray shaded polygon A(0,120) B(150,120) D(150,30) F(390,270) -->
         <polygon id="origShaded" class="fade-el" points="0,120 150,120 150,30 390,270" fill="rgba(100, 116, 139, 0.45)" />
 
@@ -343,10 +410,11 @@
             <!-- Drag hint -->
             <text id="curtain2DragHint" x="376" y="254" text-anchor="end" font-size="13" font-weight="700" fill="#dc2626" pointer-events="none">↑ 拖动 F ↓</text>
           </g>
-          <!-- Draggable F handle -->
+          <!-- Draggable F handle: big visible dot + even bigger invisible hit area -->
           <g id="curtainHandleGroup">
-            <circle id="curtainHit" cx="390" cy="270" r="28" fill="rgba(220,38,38,0)" style="touch-action: none;" />
-            <circle id="curtainHandle" cx="390" cy="270" r="13" fill="#dc2626" stroke="#ffffff" stroke-width="3" style="touch-action: none;" />
+            <circle id="curtainHalo" cx="390" cy="270" r="19" fill="none" stroke="#dc2626" stroke-width="2.5" opacity="0.35" pointer-events="none" />
+            <circle id="curtainHit" cx="390" cy="270" r="34" fill="rgba(220,38,38,0)" style="touch-action: none;" />
+            <circle id="curtainHandle" cx="390" cy="270" r="12" fill="#dc2626" stroke="#ffffff" stroke-width="3.5" style="touch-action: none;" />
             <circle id="curtainHandleDot" cx="390" cy="270" r="4" fill="#ffffff" pointer-events="none" />
           </g>
         </g>
@@ -378,7 +446,19 @@
         <text x="396" y="22" text-anchor="start" font-size="15" font-weight="700" fill="#0f172a">E</text>
         <text id="labelF" x="396" y="282" text-anchor="start" font-size="15" font-weight="700" fill="#0f172a">F</text>
         <text x="-8" y="282" text-anchor="end" font-size="13" font-weight="700" fill="#64748b">G</text>
+        </g>
       </svg>
+      <!-- Magnifier: live 2x clone of the main figure, centered on F while dragging -->
+      <div id="magnifier" aria-hidden="true">
+        <svg id="magSvg" viewBox="325 205 130 130" preserveAspectRatio="xMidYMid slice" xmlns:xlink="http://www.w3.org/1999/xlink">
+          <rect x="-200" y="-100" width="900" height="600" fill="#ffffff" />
+          <use href="#geoContent" xlink:href="#geoContent"></use>
+          <circle id="magF" cx="390" cy="270" r="9" fill="none" stroke="#dc2626" stroke-width="2.5" />
+        </svg>
+        <div class="mag-cross-h"></div>
+        <div class="mag-cross-v"></div>
+        <div class="mag-center-dot"></div>
+      </div>
     </div>
 
     <div class="curtain-modes" id="curtainModes" style="display: none;">
@@ -471,6 +551,12 @@
     const curtainModes = document.getElementById("curtainModes");
     const modeBtn1 = document.getElementById("modeBtn1");
     const modeBtn2 = document.getElementById("modeBtn2");
+    const curtainHalo = document.getElementById("curtainHalo");
+    const magnifier = document.getElementById("magnifier");
+    const magSvg = document.getElementById("magSvg");
+    const magF = document.getElementById("magF");
+    const stageEl = document.querySelector(".stage");
+    const MAG_SIZE = 124;
 
     const F_HOME_X = 390;
     const F_HOME_Y = 270;
@@ -523,8 +609,70 @@
       curtainHandleDot.setAttribute("cy", fY);
       curtainHit.setAttribute("cx", fX);
       curtainHit.setAttribute("cy", fY);
+      curtainHalo.setAttribute("cx", fX);
+      curtainHalo.setAttribute("cy", fY);
       labelF.setAttribute("x", fX + 6);
       labelF.setAttribute("y", fY + 12);
+      // Keep the magnifier's window centered on F while it is visible
+      if (magnifier.classList.contains("show")) {
+        updateMagView();
+      }
+    }
+
+    // Magnifier window: ~2x zoom relative to the on-screen size of the main figure
+    function updateMagView() {
+      var rect = geoSvg.getBoundingClientRect();
+      var scale = rect.width > 0 ? rect.width / 536 : 1;
+      var win = MAG_SIZE / (2 * scale);
+      win = Math.max(80, Math.min(150, win));
+      magSvg.setAttribute("viewBox", (fX - win / 2) + " " + (fY - win / 2) + " " + win + " " + win);
+      magF.setAttribute("cx", fX);
+      magF.setAttribute("cy", fY);
+    }
+
+    function positionMagnifier(clientX, clientY) {
+      var stageRect = stageEl.getBoundingClientRect();
+      var x = clientX - stageRect.left;
+      var y = clientY - stageRect.top;
+      var half = MAG_SIZE / 2;
+      // Keep the bubble fully inside the stage horizontally
+      x = Math.max(half + 4, Math.min(stageRect.width - half - 4, x));
+      // Float ~80px above the finger; flip below when there is no room on top
+      if (y - 16 - MAG_SIZE < 2) {
+        magnifier.classList.add("below");
+        magnifier.style.top = (y + 16) + "px";
+      } else {
+        magnifier.classList.remove("below");
+        magnifier.style.top = (y - 16) + "px";
+      }
+      magnifier.style.left = x + "px";
+    }
+
+    function showMagnifier(clientX, clientY) {
+      updateMagView();
+      positionMagnifier(clientX, clientY);
+      magnifier.classList.add("show");
+    }
+
+    function hideMagnifier() {
+      magnifier.classList.remove("show");
+      magnifier.classList.remove("below");
+    }
+
+    function setHandleGrabbed(grabbed) {
+      if (grabbed) {
+        curtainHandle.setAttribute("r", "15");
+        curtainHandle.setAttribute("fill", "#b91c1c");
+        curtainHandle.setAttribute("stroke-width", "4");
+        curtainHalo.setAttribute("r", "24");
+        curtainHalo.setAttribute("opacity", "0.7");
+      } else {
+        curtainHandle.setAttribute("r", "12");
+        curtainHandle.setAttribute("fill", "#dc2626");
+        curtainHandle.setAttribute("stroke-width", "3.5");
+        curtainHalo.setAttribute("r", "19");
+        curtainHalo.setAttribute("opacity", "0.35");
+      }
     }
 
     function resetF() {
@@ -608,16 +756,21 @@
       evt.preventDefault();
       cancelCurtainDemo();
       draggingF = true;
+      setHandleGrabbed(true);
       try { curtainHandleGroup.setPointerCapture(evt.pointerId); } catch (e) {}
       applyDrag(evt);
+      showMagnifier(evt.clientX, evt.clientY);
     }
     function onFPointerMove(evt) {
       if (!draggingF) return;
       evt.preventDefault();
       applyDrag(evt);
+      positionMagnifier(evt.clientX, evt.clientY);
     }
     function onFPointerUp(evt) {
       draggingF = false;
+      setHandleGrabbed(false);
+      hideMagnifier();
     }
     curtainHandleGroup.addEventListener("pointerdown", onFPointerDown);
     curtainHandleGroup.addEventListener("pointermove", onFPointerMove);
@@ -678,6 +831,8 @@
         curtainModes.style.display = "none";
         cancelCurtainDemo();
         draggingF = false;
+        setHandleGrabbed(false);
+        hideMagnifier();
         resetF();
       }
     }
@@ -747,6 +902,8 @@
       }
       cancelCurtainDemo();
       draggingF = false;
+      setHandleGrabbed(false);
+      hideMagnifier();
       resetF();
       if (currentStep === 5) startCurtainDemo();
     }
