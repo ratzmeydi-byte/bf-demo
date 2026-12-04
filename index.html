@@ -98,6 +98,25 @@
       display: flex;
       justify-content: center;
       align-items: center;
+      /* 图形区域内起手的上下滑动归图形/拖动处理，不触发页面滚动；
+         图形区域外（说明、按钮）仍可正常滚屏 */
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+    /* 第 6 步激活期间锁住橡皮筋滚动，离开后恢复 */
+    body.curtain-active,
+    body.curtain-active .app {
+      overscroll-behavior: none;
+    }
+    #geoSvg {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    /* 子元素（把手、线条、文字）同样不把手势漏给页面滚动 */
+    #geoSvg * {
+      touch-action: none;
     }
     /* 放大镜：按住 F 时浮在手指上方，像 iOS 选字放大镜 */
     #magnifier {
@@ -757,25 +776,59 @@
       cancelCurtainDemo();
       draggingF = true;
       setHandleGrabbed(true);
+      // Capture on the handle group AND on the whole SVG + stage:
+      // finger sliding off the small circle still belongs to the drag,
+      // the browser must not reinterpret it as a page scroll.
       try { curtainHandleGroup.setPointerCapture(evt.pointerId); } catch (e) {}
+      try { geoSvg.setPointerCapture(evt.pointerId); } catch (e) {}
+      try { stageEl.setPointerCapture(evt.pointerId); } catch (e) {}
       applyDrag(evt);
       showMagnifier(evt.clientX, evt.clientY);
     }
     function onFPointerMove(evt) {
       if (!draggingF) return;
-      evt.preventDefault();
+      if (evt.cancelable) evt.preventDefault();
+      evt.stopPropagation();
       applyDrag(evt);
       positionMagnifier(evt.clientX, evt.clientY);
     }
     function onFPointerUp(evt) {
+      if (!draggingF) return;
       draggingF = false;
       setHandleGrabbed(false);
       hideMagnifier();
+      try { geoSvg.releasePointerCapture(evt.pointerId); } catch (e) {}
+      try { stageEl.releasePointerCapture(evt.pointerId); } catch (e) {}
     }
     curtainHandleGroup.addEventListener("pointerdown", onFPointerDown);
     curtainHandleGroup.addEventListener("pointermove", onFPointerMove);
     curtainHandleGroup.addEventListener("pointerup", onFPointerUp);
     curtainHandleGroup.addEventListener("pointercancel", onFPointerUp);
+    // Capture retargets events to the SVG/stage, so listen there too —
+    // otherwise a fast drag off the handle would stop updating.
+    geoSvg.addEventListener("pointermove", onFPointerMove);
+    geoSvg.addEventListener("pointerup", onFPointerUp);
+    geoSvg.addEventListener("pointercancel", onFPointerUp);
+    stageEl.addEventListener("pointermove", onFPointerMove);
+    stageEl.addEventListener("pointerup", onFPointerUp);
+    stageEl.addEventListener("pointercancel", onFPointerUp);
+    // Window-level fallback while a drag is in progress.
+    window.addEventListener("pointermove", function (evt) {
+      if (!draggingF) return;
+      if (evt.cancelable) evt.preventDefault();
+      applyDrag(evt);
+      positionMagnifier(evt.clientX, evt.clientY);
+    }, { passive: false });
+    window.addEventListener("pointerup", onFPointerUp);
+    window.addEventListener("pointercancel", onFPointerUp);
+    // WeChat / iOS WebView fallback: block the native scroll only while
+    // dragging F. Gestures starting outside the figure are untouched.
+    document.addEventListener("touchmove", function (evt) {
+      if (draggingF) evt.preventDefault();
+    }, { passive: false });
+    stageEl.addEventListener("touchmove", function (evt) {
+      if (currentStep === 5) evt.preventDefault();
+    }, { passive: false });
     const infoTitle = document.getElementById("infoTitle");
     const infoDesc = document.getElementById("infoDesc");
     const formulaWrap = document.getElementById("formulaWrap");
@@ -824,11 +877,18 @@
         curtainGroup.setAttribute("opacity", "1");
         curtainGroup.style.pointerEvents = "auto";
         curtainModes.style.display = "flex";
+        // Step 6 only: stop rubber-band / pull-refresh from moving the page
+        document.body.classList.add("curtain-active");
+        document.body.style.overscrollBehavior = "none";
+        document.documentElement.style.overscrollBehavior = "none";
         setMode(1);
       } else {
         curtainGroup.setAttribute("opacity", "0");
         curtainGroup.style.pointerEvents = "none";
         curtainModes.style.display = "none";
+        document.body.classList.remove("curtain-active");
+        document.body.style.overscrollBehavior = "";
+        document.documentElement.style.overscrollBehavior = "";
         cancelCurtainDemo();
         draggingF = false;
         setHandleGrabbed(false);
