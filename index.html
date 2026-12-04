@@ -195,6 +195,33 @@
     #curtainHandleGroup {
       touch-action: none;
     }
+    .curtain-modes {
+      gap: 8px;
+    }
+    .mode-btn {
+      flex: 1;
+      padding: 9px 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f1f5f9;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+    .mode-btn:hover { background: #e2e8f0; }
+    #modeBtn1.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #ffffff;
+    }
+    #modeBtn2.active {
+      background: var(--indigo);
+      border-color: var(--indigo);
+      color: #ffffff;
+    }
   </style>
 </head>
 <body>
@@ -272,6 +299,7 @@
 
         <!-- Step 6 curtain model -->
         <g id="curtainGroup" class="fade-el" opacity="0" style="pointer-events: none;">
+          <g id="curtainMode1" class="fade-el">
           <!-- Curtain rod: extension of y=270 line -->
           <line x1="90" y1="270" x2="450" y2="270" stroke="#d97706" stroke-width="2.4" stroke-dasharray="10 6" pointer-events="none" />
           <text x="450" y="258" text-anchor="end" font-size="12" font-weight="700" fill="#b45309" pointer-events="none">窗帘杆（与 AB 平行）</text>
@@ -293,6 +321,28 @@
           </g>
           <!-- Drag hint -->
           <text id="curtainDragHint" x="390" y="248" text-anchor="middle" font-size="13" font-weight="700" fill="#dc2626" pointer-events="none">← 拖动 F →</text>
+          </g>
+          <g id="curtainMode2" class="fade-el" opacity="0">
+            <!-- Vertical curtain rod along x=390 (the line of the big square's right edge) -->
+            <line x1="390" y1="30" x2="390" y2="270" stroke="#d97706" stroke-width="2.4" stroke-dasharray="10 6" pointer-events="none" />
+            <text x="384" y="20" text-anchor="end" font-size="12" font-weight="700" fill="#b45309" pointer-events="none">窗帘杆（与 BD 平行）</text>
+            <!-- BD highlight -->
+            <line x1="150" y1="30" x2="150" y2="120" stroke="#4f46e5" stroke-width="4.5" pointer-events="none" />
+            <text x="140" y="79" text-anchor="end" font-size="13" font-weight="700" fill="#4338ca" pointer-events="none">底 3 cm</text>
+            <!-- Height: horizontal distance from F to the line BD (x=150) -->
+            <line id="curtain2HeightLine" x1="150" y1="270" x2="390" y2="270" stroke="#4f46e5" stroke-width="2" stroke-dasharray="5 4" pointer-events="none" />
+            <g pointer-events="none">
+              <rect id="curtain2HeightRect" x="241" y="240" width="58" height="22" rx="4" fill="#ffffff" stroke="#c7d2fe" />
+              <text id="curtain2HeightText" x="270" y="255" text-anchor="middle" font-size="13" font-weight="700" fill="#4338ca">高 8 cm</text>
+            </g>
+            <!-- Fixed readout -->
+            <g pointer-events="none">
+              <rect x="18" y="-21" width="354" height="24" rx="6" fill="#eef2ff" stroke="#c7d2fe" />
+              <text x="195" y="-4" text-anchor="middle" font-size="13" font-weight="700" fill="#3730a3">高一直是 8 cm → 涂色② = 12 cm²（不变）</text>
+            </g>
+            <!-- Drag hint -->
+            <text id="curtain2DragHint" x="376" y="254" text-anchor="end" font-size="13" font-weight="700" fill="#dc2626" pointer-events="none">↑ 拖动 F ↓</text>
+          </g>
           <!-- Draggable F handle -->
           <g id="curtainHandleGroup">
             <circle id="curtainHit" cx="390" cy="270" r="28" fill="rgba(220,38,38,0)" style="touch-action: none;" />
@@ -329,6 +379,11 @@
         <text id="labelF" x="396" y="282" text-anchor="start" font-size="15" font-weight="700" fill="#0f172a">F</text>
         <text x="-8" y="282" text-anchor="end" font-size="13" font-weight="700" fill="#64748b">G</text>
       </svg>
+    </div>
+
+    <div class="curtain-modes" id="curtainModes" style="display: none;">
+      <button type="button" class="mode-btn active" id="modeBtn1">涂色① · 左右拉</button>
+      <button type="button" class="mode-btn" id="modeBtn2">涂色② · 上下拉</button>
     </div>
 
     <div class="info-card">
@@ -375,9 +430,9 @@
         formula: "总面积 = 12.5 + 12 = 24.5 cm²"
       },
       {
-        title: "第 6 步：拉窗帘——等积变形",
-        desc: "把 F 看成窗帘下沿的一个挂钩，沿着和 AB 平行的『窗帘杆』左右拉。不管拉到哪，F 到 AB 的距离（高）一直是 5 cm，所以△ABF 的面积一直不变。这就是第 3 步里『高恰好等于 5』的原因——不是巧合。",
-        formula: "涂色① = 5 × 5 ÷ 2 = 12.5 cm²（怎么拉都不变）"
+        title: "第 6 步：拉窗帘——两块都不变",
+        desc: "把 F 看成窗帘上的挂钩，分两块拉：拉涂色①时，F 沿着和 AB 平行的杆左右滑，高一直是 5 cm；拉涂色②时，F 沿着和 BD 平行的杆上下滑，F 到 BD 的距离一直是 8 cm。两块的面积都不变，总面积当然也不变。这就是第 3、4 步里两个『高』的来历——不是巧合。",
+        formula: "涂色① = 12.5 cm²、涂色② = 12 cm²（怎么拉都不变）"
       }
     ];
 
@@ -407,29 +462,44 @@
     const curtainHandleDot = document.getElementById("curtainHandleDot");
     const curtainHit = document.getElementById("curtainHit");
     const curtainHandleGroup = document.getElementById("curtainHandleGroup");
+    const curtainMode1 = document.getElementById("curtainMode1");
+    const curtainMode2 = document.getElementById("curtainMode2");
+    const curtain2HeightLine = document.getElementById("curtain2HeightLine");
+    const curtain2HeightRect = document.getElementById("curtain2HeightRect");
+    const curtain2HeightText = document.getElementById("curtain2HeightText");
+    const curtain2DragHint = document.getElementById("curtain2DragHint");
+    const curtainModes = document.getElementById("curtainModes");
+    const modeBtn1 = document.getElementById("modeBtn1");
+    const modeBtn2 = document.getElementById("modeBtn2");
 
     const F_HOME_X = 390;
+    const F_HOME_Y = 270;
     const F_MIN_X = 150;
     const F_MAX_X = 390;
-    const F_Y = 270;
+    const F_MIN_Y = 30;
+    const F_MAX_Y = 270;
     let fX = F_HOME_X;
+    let fY = F_HOME_Y;
+    let curtainMode = 1;
     let draggingF = false;
     let curtainAnimId = null;
     let curtainTimeoutId = null;
 
-    function setF(x) {
+    function setFPos(x, y) {
       fX = Math.max(F_MIN_X, Math.min(F_MAX_X, x));
-      tri1.setAttribute("points", "0,120 150,120 " + fX + "," + F_Y);
-      tri2.setAttribute("points", "150,120 150,30 " + fX + "," + F_Y);
-      origShaded.setAttribute("points", "0,120 150,120 150,30 " + fX + "," + F_Y);
+      fY = Math.max(F_MIN_Y, Math.min(F_MAX_Y, y));
+      tri1.setAttribute("points", "0,120 150,120 " + fX + "," + fY);
+      tri2.setAttribute("points", "150,120 150,30 " + fX + "," + fY);
+      origShaded.setAttribute("points", "0,120 150,120 150,30 " + fX + "," + fY);
       auxBFDash.setAttribute("x2", fX);
-      auxBFDash.setAttribute("y2", F_Y);
+      auxBFDash.setAttribute("y2", fY);
       auxBF.setAttribute("x2", fX);
-      auxBF.setAttribute("y2", F_Y);
+      auxBF.setAttribute("y2", fY);
       lineAF.setAttribute("x2", fX);
-      lineAF.setAttribute("y2", F_Y);
+      lineAF.setAttribute("y2", fY);
       lineDF.setAttribute("x2", fX);
-      lineDF.setAttribute("y2", F_Y);
+      lineDF.setAttribute("y2", fY);
+      // Mode 1 (horizontal slide) helpers
       curtainExtLine.setAttribute("x2", fX);
       curtainHeightLine.setAttribute("x1", fX);
       curtainHeightLine.setAttribute("x2", fX);
@@ -440,15 +510,25 @@
       curtainHeightRect.setAttribute("x", labelCx - 29);
       curtainHeightText.setAttribute("x", labelCx);
       curtainDragHint.setAttribute("x", fX);
+      // Mode 2 (vertical slide) helpers
+      curtain2HeightLine.setAttribute("y1", fY);
+      curtain2HeightLine.setAttribute("y2", fY);
+      curtain2HeightRect.setAttribute("y", fY - 30);
+      curtain2HeightText.setAttribute("y", fY - 15);
+      curtain2DragHint.setAttribute("y", fY < 100 ? fY + 30 : fY - 16);
+      // Handle + F label
       curtainHandle.setAttribute("cx", fX);
+      curtainHandle.setAttribute("cy", fY);
       curtainHandleDot.setAttribute("cx", fX);
+      curtainHandleDot.setAttribute("cy", fY);
       curtainHit.setAttribute("cx", fX);
+      curtainHit.setAttribute("cy", fY);
       labelF.setAttribute("x", fX + 6);
-      labelF.setAttribute("y", F_Y + 12);
+      labelF.setAttribute("y", fY + 12);
     }
 
     function resetF() {
-      setF(F_HOME_X);
+      setFPos(F_HOME_X, F_HOME_Y);
     }
 
     function cancelCurtainDemo() {
@@ -466,27 +546,33 @@
       cancelCurtainDemo();
       if (draggingF) return;
       resetF();
+      var mode = curtainMode;
       var start = null;
       var DURATION = 2000;
-      var MID_X = 270;
+      var FROM = mode === 1 ? F_HOME_X : F_HOME_Y;
+      var MID = mode === 1 ? 270 : 150;
       function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
       function frame(ts) {
-        if (draggingF || currentStep !== 5) { curtainAnimId = null; return; }
+        if (draggingF || currentStep !== 5 || curtainMode !== mode) { curtainAnimId = null; return; }
         if (start === null) start = ts;
         var elapsed = ts - start;
         var p = elapsed / DURATION;
         if (p >= 1) {
-          setF(F_HOME_X);
+          resetF();
           curtainAnimId = null;
           return;
         }
-        var x;
+        var v;
         if (p < 0.5) {
-          x = F_HOME_X + (MID_X - F_HOME_X) * ease(p * 2);
+          v = FROM + (MID - FROM) * ease(p * 2);
         } else {
-          x = MID_X + (F_HOME_X - MID_X) * ease((p - 0.5) * 2);
+          v = MID + (FROM - MID) * ease((p - 0.5) * 2);
         }
-        setF(x);
+        if (mode === 1) {
+          setFPos(v, F_HOME_Y);
+        } else {
+          setFPos(F_HOME_X, v);
+        }
         curtainAnimId = requestAnimationFrame(frame);
       }
       // Small delay so the step fade-in is visible first
@@ -498,14 +584,23 @@
       }, 350);
     }
 
-    function svgXFromEvent(evt) {
+    function svgPointFromEvent(evt) {
       var pt = geoSvg.createSVGPoint();
       pt.x = evt.clientX;
       pt.y = evt.clientY;
       var ctm = geoSvg.getScreenCTM();
-      if (!ctm) return fX;
+      if (!ctm) return { x: fX, y: fY };
       var loc = pt.matrixTransform(ctm.inverse());
-      return loc.x;
+      return { x: loc.x, y: loc.y };
+    }
+
+    function applyDrag(evt) {
+      var p = svgPointFromEvent(evt);
+      if (curtainMode === 1) {
+        setFPos(p.x, F_HOME_Y);
+      } else {
+        setFPos(F_HOME_X, p.y);
+      }
     }
 
     function onFPointerDown(evt) {
@@ -514,12 +609,12 @@
       cancelCurtainDemo();
       draggingF = true;
       try { curtainHandleGroup.setPointerCapture(evt.pointerId); } catch (e) {}
-      setF(svgXFromEvent(evt));
+      applyDrag(evt);
     }
     function onFPointerMove(evt) {
       if (!draggingF) return;
       evt.preventDefault();
-      setF(svgXFromEvent(evt));
+      applyDrag(evt);
     }
     function onFPointerUp(evt) {
       draggingF = false;
@@ -560,8 +655,13 @@
         auxBFDash.setAttribute("opacity", "0");
       }
 
-      tri1.setAttribute("opacity", step === 2 || step === 4 || step === 5 ? "1" : "0");
-      tri2.setAttribute("opacity", step === 3 || step === 4 ? "1" : "0");
+      if (step === 5) {
+        tri1.setAttribute("opacity", curtainMode === 1 ? "1" : "0.15");
+        tri2.setAttribute("opacity", curtainMode === 2 ? "1" : "0.15");
+      } else {
+        tri1.setAttribute("opacity", step === 2 || step === 4 ? "1" : "0");
+        tri2.setAttribute("opacity", step === 3 || step === 4 ? "1" : "0");
+      }
 
       helperTri1.setAttribute("opacity", step === 2 ? "1" : "0");
       helperTri2.setAttribute("opacity", step === 3 ? "1" : "0");
@@ -570,10 +670,12 @@
       if (step === 5) {
         curtainGroup.setAttribute("opacity", "1");
         curtainGroup.style.pointerEvents = "auto";
-        startCurtainDemo();
+        curtainModes.style.display = "flex";
+        setMode(1);
       } else {
         curtainGroup.setAttribute("opacity", "0");
         curtainGroup.style.pointerEvents = "none";
+        curtainModes.style.display = "none";
         cancelCurtainDemo();
         draggingF = false;
         resetF();
@@ -632,6 +734,25 @@
         startAutoPlay();
       }
     });
+
+    function setMode(m) {
+      curtainMode = m;
+      modeBtn1.classList.toggle("active", m === 1);
+      modeBtn2.classList.toggle("active", m === 2);
+      curtainMode1.setAttribute("opacity", m === 1 ? "1" : "0");
+      curtainMode2.setAttribute("opacity", m === 2 ? "1" : "0");
+      if (currentStep === 5) {
+        tri1.setAttribute("opacity", m === 1 ? "1" : "0.15");
+        tri2.setAttribute("opacity", m === 2 ? "1" : "0.15");
+      }
+      cancelCurtainDemo();
+      draggingF = false;
+      resetF();
+      if (currentStep === 5) startCurtainDemo();
+    }
+
+    modeBtn1.addEventListener("click", () => { setMode(1); });
+    modeBtn2.addEventListener("click", () => { setMode(2); });
 
     renderStep(0);
   </script>
