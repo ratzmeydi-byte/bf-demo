@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>几何动画演示：添辅助线 BF 分割法</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --teal: #0d9488;
+      --teal-fill: rgba(45, 212, 191, 0.55);
+      --indigo: #4f46e5;
+      --indigo-fill: rgba(129, 140, 248, 0.55);
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+    .app {
+      width: 100%;
+      max-width: 860px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .header h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .badge {
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: #eff6ff;
+      color: var(--primary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #bfdbfe;
+    }
+    .steps-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .step-pill {
+      flex: 1 1 100px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #f1f5f9;
+      color: var(--muted);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+    .step-pill:hover { background: #e2e8f0; }
+    .step-pill.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+    }
+    .stage {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    svg {
+      width: 100%;
+      max-width: 660px;
+      height: auto;
+      display: block;
+    }
+    .fade-el {
+      transition: opacity 0.45s ease;
+    }
+    .aux-line {
+      stroke-dasharray: 290;
+      stroke-dashoffset: 290;
+      transition: stroke-dashoffset 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+    .aux-line.drawn {
+      stroke-dashoffset: 0;
+    }
+    .info-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 92px;
+    }
+    .info-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .info-desc {
+      font-size: 0.94rem;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+    .formula-box {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 6px 12px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button.ctrl-btn {
+      padding: 9px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button.ctrl-btn:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+    button.ctrl-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.ctrl-btn.primary {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    button.ctrl-btn.primary:hover {
+      background: var(--primary-hover);
+    }
+    #curtainHandle {
+      cursor: grab;
+      touch-action: none;
+    }
+    #curtainHandle:active {
+      cursor: grabbing;
+    }
+    #curtainHandleGroup {
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>方法二动画演示：添辅助线 BF（分割法）</h1>
+      <span class="badge">答案：24.5 cm²</span>
+    </div>
+
+    <div class="steps-bar" id="stepsBar">
+      <button type="button" class="step-pill active" data-step="0">1. 原题图形</button>
+      <button type="button" class="step-pill" data-step="1">2. 连辅助线 BF</button>
+      <button type="button" class="step-pill" data-step="2">3. 算涂色①</button>
+      <button type="button" class="step-pill" data-step="3">4. 算涂色②</button>
+      <button type="button" class="step-pill" data-step="4">5. 合并求和</button>
+      <button type="button" class="step-pill" data-step="5">6. 拉窗帘看等积</button>
+    </div>
+
+    <div class="stage">
+      <svg id="geoSvg" viewBox="-72 -24 536 356" aria-label="几何解题动画">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#475569" />
+          </marker>
+          <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#0d9488" />
+          </marker>
+          <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#4f46e5" />
+          </marker>
+        </defs>
+
+        <!-- Original gray shaded polygon A(0,120) B(150,120) D(150,30) F(390,270) -->
+        <polygon id="origShaded" class="fade-el" points="0,120 150,120 150,30 390,270" fill="rgba(100, 116, 139, 0.45)" />
+
+        <!-- Triangle 1: ABF -->
+        <polygon id="tri1" class="fade-el" points="0,120 150,120 390,270" fill="rgba(45, 212, 191, 0.58)" opacity="0" />
+
+        <!-- Triangle 2: BDF -->
+        <polygon id="tri2" class="fade-el" points="150,120 150,30 390,270" fill="rgba(129, 140, 248, 0.58)" opacity="0" />
+
+        <!-- Base two squares -->
+        <rect x="0" y="120" width="150" height="150" fill="none" stroke="#1e293b" stroke-width="2.4" />
+        <rect x="150" y="30" width="240" height="240" fill="none" stroke="#1e293b" stroke-width="2.4" />
+
+        <!-- Main diagonals AF and DF -->
+        <line id="lineAF" x1="0" y1="120" x2="390" y2="270" stroke="#1e293b" stroke-width="2.4" />
+        <line id="lineDF" x1="150" y1="30" x2="390" y2="270" stroke="#1e293b" stroke-width="2.4" />
+
+        <!-- Auxiliary line BF (animated) -->
+        <line id="auxBF" class="aux-line" x1="150" y1="120" x2="390" y2="270" stroke="#dc2626" stroke-width="3" stroke-dasharray="8 6" opacity="0" />
+        <!-- Overlay solid-dash visual after draw -->
+        <line id="auxBFDash" class="fade-el" x1="150" y1="120" x2="390" y2="270" stroke="#dc2626" stroke-width="3" stroke-dasharray="8 6" opacity="0" />
+
+        <!-- Step 2 helpers: Tri1 base & height -->
+        <g id="helperTri1" class="fade-el" opacity="0">
+          <line x1="0" y1="120" x2="150" y2="120" stroke="#0d9488" stroke-width="4" />
+          <line x1="150" y1="120" x2="390" y2="120" stroke="#0d9488" stroke-width="1.8" stroke-dasharray="4 4" />
+          <line x1="378" y1="124" x2="378" y2="266" stroke="#0d9488" stroke-width="2" marker-start="url(#arrow-teal)" marker-end="url(#arrow-teal)" />
+          <rect x="330" y="182" width="44" height="22" rx="4" fill="#ffffff" stroke="#99f6e4" />
+          <text x="352" y="197" text-anchor="middle" font-size="13" font-weight="700" fill="#0f766e">高 5</text>
+          <text x="75" y="112" text-anchor="middle" font-size="13" font-weight="700" fill="#0f766e">底 5 cm</text>
+          <text x="155" y="168" text-anchor="middle" font-size="14" font-weight="700" fill="#115e59">涂色① = 12.5</text>
+        </g>
+
+        <!-- Step 3 helpers: Tri2 base & height -->
+        <g id="helperTri2" class="fade-el" opacity="0">
+          <line x1="150" y1="30" x2="150" y2="120" stroke="#4f46e5" stroke-width="4.5" />
+          <text x="140" y="79" text-anchor="end" font-size="13" font-weight="700" fill="#4338ca">底 3 cm</text>
+          <line x1="154" y1="258" x2="386" y2="258" stroke="#4f46e5" stroke-width="2" marker-start="url(#arrow-indigo)" marker-end="url(#arrow-indigo)" />
+          <rect x="242" y="232" width="58" height="22" rx="4" fill="#ffffff" stroke="#c7d2fe" />
+          <text x="271" y="247" text-anchor="middle" font-size="13" font-weight="700" fill="#4338ca">高 8 cm</text>
+          <text x="218" y="140" text-anchor="middle" font-size="14" font-weight="700" fill="#312e81">涂色② = 12</text>
+        </g>
+
+        <!-- Step 6 curtain model -->
+        <g id="curtainGroup" class="fade-el" opacity="0" style="pointer-events: none;">
+          <!-- Curtain rod: extension of y=270 line -->
+          <line x1="90" y1="270" x2="450" y2="270" stroke="#d97706" stroke-width="2.4" stroke-dasharray="10 6" pointer-events="none" />
+          <text x="450" y="258" text-anchor="end" font-size="12" font-weight="700" fill="#b45309" pointer-events="none">窗帘杆（与 AB 平行）</text>
+          <!-- AB highlight -->
+          <line x1="0" y1="120" x2="150" y2="120" stroke="#0d9488" stroke-width="4.5" pointer-events="none" />
+          <text x="75" y="112" text-anchor="middle" font-size="13" font-weight="700" fill="#0f766e" pointer-events="none">底 5 cm</text>
+          <!-- AB extension line at y=120 -->
+          <line id="curtainExtLine" x1="150" y1="120" x2="390" y2="120" stroke="#0d9488" stroke-width="1.8" stroke-dasharray="4 4" pointer-events="none" />
+          <!-- Height (perpendicular from F to AB line) -->
+          <line id="curtainHeightLine" x1="390" y1="120" x2="390" y2="270" stroke="#0d9488" stroke-width="2" stroke-dasharray="5 4" pointer-events="none" />
+          <g id="curtainHeightLabel" pointer-events="none">
+            <rect id="curtainHeightRect" x="336" y="182" width="58" height="22" rx="4" fill="#ffffff" stroke="#99f6e4" />
+            <text id="curtainHeightText" x="365" y="197" text-anchor="middle" font-size="13" font-weight="700" fill="#0f766e">高 5 cm</text>
+          </g>
+          <!-- Fixed readout -->
+          <g pointer-events="none">
+            <rect x="18" y="-21" width="354" height="24" rx="6" fill="#fffbeb" stroke="#fcd34d" />
+            <text x="195" y="-4" text-anchor="middle" font-size="13" font-weight="700" fill="#92400e">高一直是 5 cm → 涂色① = 12.5 cm²（不变）</text>
+          </g>
+          <!-- Drag hint -->
+          <text id="curtainDragHint" x="390" y="248" text-anchor="middle" font-size="13" font-weight="700" fill="#dc2626" pointer-events="none">← 拖动 F →</text>
+          <!-- Draggable F handle -->
+          <g id="curtainHandleGroup">
+            <circle id="curtainHit" cx="390" cy="270" r="28" fill="rgba(220,38,38,0)" style="touch-action: none;" />
+            <circle id="curtainHandle" cx="390" cy="270" r="13" fill="#dc2626" stroke="#ffffff" stroke-width="3" style="touch-action: none;" />
+            <circle id="curtainHandleDot" cx="390" cy="270" r="4" fill="#ffffff" pointer-events="none" />
+          </g>
+        </g>
+
+        <!-- Step 4 summary labels -->
+        <g id="helperSum" class="fade-el" opacity="0">
+          <text x="155" y="168" text-anchor="middle" font-size="14" font-weight="700" fill="#115e59">① 12.5</text>
+          <text x="216" y="140" text-anchor="middle" font-size="14" font-weight="700" fill="#312e81">② 12</text>
+        </g>
+
+        <!-- Dimension annotations -->
+        <line x1="-22" y1="124" x2="-22" y2="266" stroke="#475569" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+        <text x="-30" y="199" text-anchor="end" font-size="14" font-weight="600" fill="#1e293b">5 cm</text>
+
+        <line x1="4" y1="292" x2="146" y2="292" stroke="#475569" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+        <text x="75" y="314" text-anchor="middle" font-size="14" font-weight="600" fill="#1e293b">5 cm</text>
+
+        <line x1="154" y1="292" x2="386" y2="292" stroke="#475569" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+        <text x="270" y="314" text-anchor="middle" font-size="14" font-weight="600" fill="#1e293b">8 cm</text>
+
+        <line x1="412" y1="34" x2="412" y2="266" stroke="#475569" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+        <text x="420" y="155" text-anchor="start" font-size="14" font-weight="600" fill="#1e293b">8 cm</text>
+
+        <!-- Vertex labels -->
+        <text x="-8" y="114" text-anchor="end" font-size="15" font-weight="700" fill="#0f172a">A</text>
+        <text x="142" y="114" text-anchor="end" font-size="15" font-weight="700" fill="#0f172a">B</text>
+        <text x="150" y="286" text-anchor="middle" font-size="13" font-weight="700" fill="#64748b">C</text>
+        <text x="144" y="22" text-anchor="end" font-size="15" font-weight="700" fill="#0f172a">D</text>
+        <text x="396" y="22" text-anchor="start" font-size="15" font-weight="700" fill="#0f172a">E</text>
+        <text id="labelF" x="396" y="282" text-anchor="start" font-size="15" font-weight="700" fill="#0f172a">F</text>
+        <text x="-8" y="282" text-anchor="end" font-size="13" font-weight="700" fill="#64748b">G</text>
+      </svg>
+    </div>
+
+    <div class="info-card">
+      <div class="info-title" id="infoTitle">第 1 步：观察原图</div>
+      <div class="info-desc" id="infoDesc">左边小正方形边长 5 cm，右边大正方形边长 8 cm。灰色部分是一个不规则的凹四边形 ABDF，不能直接套用三角形面积公式。</div>
+      <div id="formulaWrap"></div>
+    </div>
+
+    <div class="controls">
+      <div class="btn-group">
+        <button type="button" class="ctrl-btn" id="prevBtn">上一步</button>
+        <button type="button" class="ctrl-btn" id="nextBtn">下一步</button>
+        <button type="button" class="ctrl-btn" id="resetBtn">重置</button>
+      </div>
+      <button type="button" class="ctrl-btn primary" id="playBtn">自动播放</button>
+    </div>
+  </div>
+
+  <script>
+    const STEPS = [
+      {
+        title: "第 1 步：观察原图",
+        desc: "左边小正方形边长 5 cm，右边大正方形边长 8 cm。灰色部分是一个不规则图形，直接求面积比较困难。",
+        formula: ""
+      },
+      {
+        title: "第 2 步：连接辅助线 BF",
+        desc: "连接小正方形右上角 B 点与大正方形右下角 F 点（红色虚线），把涂色部分刚好分割成两个规则的三角形：△ABF 和 △BDF。",
+        formula: "涂色面积 = S△ABF + S△BDF"
+      },
+      {
+        title: "第 3 步：计算下方涂色①（△ABF）",
+        desc: "以小正方形的上边 AB 为底（5 cm），从 F 点向 AB 延长线作高，高恰好等于小正方形的边长（5 cm）。",
+        formula: "涂色①面积 = 5 × 5 ÷ 2 = 12.5 cm²"
+      },
+      {
+        title: "第 4 步：计算上方涂色②（△BDF）",
+        desc: "以大正方形左侧露出的线段 BD 为底（8 − 5 = 3 cm），从 F 点向 BD 作高，高恰好等于大正方形的边长（8 cm）。",
+        formula: "涂色②面积 = (8 − 5) × 8 ÷ 2 = 12 cm²"
+      },
+      {
+        title: "第 5 步：相加得出总面积",
+        desc: "把两个涂色三角形的面积合起来，就是原图中涂色部分的总面积。",
+        formula: "总面积 = 12.5 + 12 = 24.5 cm²"
+      },
+      {
+        title: "第 6 步：拉窗帘——等积变形",
+        desc: "把 F 看成窗帘下沿的一个挂钩，沿着和 AB 平行的『窗帘杆』左右拉。不管拉到哪，F 到 AB 的距离（高）一直是 5 cm，所以△ABF 的面积一直不变。这就是第 3 步里『高恰好等于 5』的原因——不是巧合。",
+        formula: "涂色① = 5 × 5 ÷ 2 = 12.5 cm²（怎么拉都不变）"
+      }
+    ];
+
+    let currentStep = 0;
+    let timer = null;
+
+    const pills = document.querySelectorAll(".step-pill");
+    const origShaded = document.getElementById("origShaded");
+    const tri1 = document.getElementById("tri1");
+    const tri2 = document.getElementById("tri2");
+    const auxBF = document.getElementById("auxBF");
+    const auxBFDash = document.getElementById("auxBFDash");
+    const helperTri1 = document.getElementById("helperTri1");
+    const helperTri2 = document.getElementById("helperTri2");
+    const helperSum = document.getElementById("helperSum");
+    const curtainGroup = document.getElementById("curtainGroup");
+    const geoSvg = document.getElementById("geoSvg");
+    const lineAF = document.getElementById("lineAF");
+    const lineDF = document.getElementById("lineDF");
+    const labelF = document.getElementById("labelF");
+    const curtainExtLine = document.getElementById("curtainExtLine");
+    const curtainHeightLine = document.getElementById("curtainHeightLine");
+    const curtainHeightRect = document.getElementById("curtainHeightRect");
+    const curtainHeightText = document.getElementById("curtainHeightText");
+    const curtainDragHint = document.getElementById("curtainDragHint");
+    const curtainHandle = document.getElementById("curtainHandle");
+    const curtainHandleDot = document.getElementById("curtainHandleDot");
+    const curtainHit = document.getElementById("curtainHit");
+    const curtainHandleGroup = document.getElementById("curtainHandleGroup");
+
+    const F_HOME_X = 390;
+    const F_MIN_X = 150;
+    const F_MAX_X = 390;
+    const F_Y = 270;
+    let fX = F_HOME_X;
+    let draggingF = false;
+    let curtainAnimId = null;
+    let curtainTimeoutId = null;
+
+    function setF(x) {
+      fX = Math.max(F_MIN_X, Math.min(F_MAX_X, x));
+      tri1.setAttribute("points", "0,120 150,120 " + fX + "," + F_Y);
+      tri2.setAttribute("points", "150,120 150,30 " + fX + "," + F_Y);
+      origShaded.setAttribute("points", "0,120 150,120 150,30 " + fX + "," + F_Y);
+      auxBFDash.setAttribute("x2", fX);
+      auxBFDash.setAttribute("y2", F_Y);
+      auxBF.setAttribute("x2", fX);
+      auxBF.setAttribute("y2", F_Y);
+      lineAF.setAttribute("x2", fX);
+      lineAF.setAttribute("y2", F_Y);
+      lineDF.setAttribute("x2", fX);
+      lineDF.setAttribute("y2", F_Y);
+      curtainExtLine.setAttribute("x2", fX);
+      curtainHeightLine.setAttribute("x1", fX);
+      curtainHeightLine.setAttribute("x2", fX);
+      // Height label: keep it beside the height line, flip to the left near the right edge
+      var labelCx = fX > 330 ? fX - 36 : fX + 36;
+      // If F is far left, label to the right is fine; clamp inside view
+      labelCx = Math.max(40, Math.min(420, labelCx));
+      curtainHeightRect.setAttribute("x", labelCx - 29);
+      curtainHeightText.setAttribute("x", labelCx);
+      curtainDragHint.setAttribute("x", fX);
+      curtainHandle.setAttribute("cx", fX);
+      curtainHandleDot.setAttribute("cx", fX);
+      curtainHit.setAttribute("cx", fX);
+      labelF.setAttribute("x", fX + 6);
+      labelF.setAttribute("y", F_Y + 12);
+    }
+
+    function resetF() {
+      setF(F_HOME_X);
+    }
+
+    function cancelCurtainDemo() {
+      if (curtainAnimId !== null) {
+        cancelAnimationFrame(curtainAnimId);
+        curtainAnimId = null;
+      }
+      if (curtainTimeoutId !== null) {
+        clearTimeout(curtainTimeoutId);
+        curtainTimeoutId = null;
+      }
+    }
+
+    function startCurtainDemo() {
+      cancelCurtainDemo();
+      if (draggingF) return;
+      resetF();
+      var start = null;
+      var DURATION = 2000;
+      var MID_X = 270;
+      function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+      function frame(ts) {
+        if (draggingF || currentStep !== 5) { curtainAnimId = null; return; }
+        if (start === null) start = ts;
+        var elapsed = ts - start;
+        var p = elapsed / DURATION;
+        if (p >= 1) {
+          setF(F_HOME_X);
+          curtainAnimId = null;
+          return;
+        }
+        var x;
+        if (p < 0.5) {
+          x = F_HOME_X + (MID_X - F_HOME_X) * ease(p * 2);
+        } else {
+          x = MID_X + (F_HOME_X - MID_X) * ease((p - 0.5) * 2);
+        }
+        setF(x);
+        curtainAnimId = requestAnimationFrame(frame);
+      }
+      // Small delay so the step fade-in is visible first
+      curtainTimeoutId = setTimeout(function () {
+        curtainTimeoutId = null;
+        if (currentStep === 5 && !draggingF) {
+          curtainAnimId = requestAnimationFrame(frame);
+        }
+      }, 350);
+    }
+
+    function svgXFromEvent(evt) {
+      var pt = geoSvg.createSVGPoint();
+      pt.x = evt.clientX;
+      pt.y = evt.clientY;
+      var ctm = geoSvg.getScreenCTM();
+      if (!ctm) return fX;
+      var loc = pt.matrixTransform(ctm.inverse());
+      return loc.x;
+    }
+
+    function onFPointerDown(evt) {
+      if (currentStep !== 5) return;
+      evt.preventDefault();
+      cancelCurtainDemo();
+      draggingF = true;
+      try { curtainHandleGroup.setPointerCapture(evt.pointerId); } catch (e) {}
+      setF(svgXFromEvent(evt));
+    }
+    function onFPointerMove(evt) {
+      if (!draggingF) return;
+      evt.preventDefault();
+      setF(svgXFromEvent(evt));
+    }
+    function onFPointerUp(evt) {
+      draggingF = false;
+    }
+    curtainHandleGroup.addEventListener("pointerdown", onFPointerDown);
+    curtainHandleGroup.addEventListener("pointermove", onFPointerMove);
+    curtainHandleGroup.addEventListener("pointerup", onFPointerUp);
+    curtainHandleGroup.addEventListener("pointercancel", onFPointerUp);
+    const infoTitle = document.getElementById("infoTitle");
+    const infoDesc = document.getElementById("infoDesc");
+    const formulaWrap = document.getElementById("formulaWrap");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const playBtn = document.getElementById("playBtn");
+
+    function renderStep(step) {
+      currentStep = step;
+      const data = STEPS[step];
+
+      pills.forEach((p, idx) => {
+        p.classList.toggle("active", idx === step);
+      });
+
+      infoTitle.textContent = data.title;
+      infoDesc.textContent = data.desc;
+      formulaWrap.innerHTML = data.formula ? '<div class="formula-box">' + data.formula + '</div>' : '';
+
+      prevBtn.disabled = step === 0;
+      nextBtn.disabled = step === STEPS.length - 1;
+
+      // Visual states
+      origShaded.setAttribute("opacity", step === 0 || step === 1 ? "1" : "0.15");
+
+      if (step >= 1) {
+        auxBFDash.setAttribute("opacity", "1");
+      } else {
+        auxBFDash.setAttribute("opacity", "0");
+      }
+
+      tri1.setAttribute("opacity", step === 2 || step === 4 || step === 5 ? "1" : "0");
+      tri2.setAttribute("opacity", step === 3 || step === 4 ? "1" : "0");
+
+      helperTri1.setAttribute("opacity", step === 2 ? "1" : "0");
+      helperTri2.setAttribute("opacity", step === 3 ? "1" : "0");
+      helperSum.setAttribute("opacity", step === 4 ? "1" : "0");
+
+      if (step === 5) {
+        curtainGroup.setAttribute("opacity", "1");
+        curtainGroup.style.pointerEvents = "auto";
+        startCurtainDemo();
+      } else {
+        curtainGroup.setAttribute("opacity", "0");
+        curtainGroup.style.pointerEvents = "none";
+        cancelCurtainDemo();
+        draggingF = false;
+        resetF();
+      }
+    }
+
+    function stopAutoPlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      playBtn.textContent = "自动播放";
+    }
+
+    function startAutoPlay() {
+      stopAutoPlay();
+      if (currentStep >= STEPS.length - 1) {
+        renderStep(0);
+      }
+      playBtn.textContent = "暂停播放";
+      timer = setInterval(() => {
+        if (currentStep < STEPS.length - 1) {
+          renderStep(currentStep + 1);
+        } else {
+          stopAutoPlay();
+        }
+      }, 2400);
+    }
+
+    pills.forEach((p) => {
+      p.addEventListener("click", () => {
+        stopAutoPlay();
+        renderStep(Number(p.dataset.step));
+      });
+    });
+
+    prevBtn.addEventListener("click", () => {
+      stopAutoPlay();
+      if (currentStep > 0) renderStep(currentStep - 1);
+    });
+
+    nextBtn.addEventListener("click", () => {
+      stopAutoPlay();
+      if (currentStep < STEPS.length - 1) renderStep(currentStep + 1);
+    });
+
+    resetBtn.addEventListener("click", () => {
+      stopAutoPlay();
+      renderStep(0);
+    });
+
+    playBtn.addEventListener("click", () => {
+      if (timer) {
+        stopAutoPlay();
+      } else {
+        startAutoPlay();
+      }
+    });
+
+    renderStep(0);
+  </script>
+</body>
+</html>
